@@ -76,6 +76,7 @@
 "Run under any Bundle ID with a blobswap token" = "Chạy dưới Bundle ID bất kỳ bằng token blobswap";
 "Running diagnostics…" = "Đang chạy chẩn đoán…";
 "Sandbox Token" = "Sandbox Token";
+"Search glass keys" = "Tìm key glass";
 "Sandbox Token (blobswap)" = "Sandbox Token (blobswap)";
 "Saved to GlobalPreferences and verified on disk. Wait 1–2 minutes for the change to settle, then force-restart your device (don’t respring) to apply it." = "Đã lưu vào GlobalPreferences và xác minh trên đĩa. Chờ 1–2 phút cho thay đổi ổn định rồi force-restart máy (đừng respring) để áp dụng.";
 "Set Up Access" = "Thiết lập truy cập";

@@ -15,6 +15,7 @@ struct LiquidGlassTool: View {
     @EnvironmentObject private var app: AppModel
 
     @State private var expanded: Set<GlassCategory> = []
+    @State private var query = ""
 
     private var allGlassTweaks: [SBTweak] { SBCatalog.liquidGlassTweaks }
 
@@ -42,6 +43,7 @@ struct LiquidGlassTool: View {
         }
         .navigationTitle(L("Liquid Glass"))
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: L("Search glass keys"))
         .themedScreenBackground(themeID)
         .task { if store.phase == .idle { await store.bootstrap() } }
         .task { await sb.load() }
@@ -110,7 +112,7 @@ struct LiquidGlassTool: View {
     @ViewBuilder
     private var categorizedGlassSection: some View {
         ForEach(GlassCategory.allCases) { category in
-            let items = allGlassTweaks.filter { self.category(for: $0) == category }
+            let items = allGlassTweaks.filter { self.category(for: $0) == category && matches($0) }
             if !items.isEmpty {
                 Section {
                     DisclosureGroup(isExpanded: expandedBinding(for: category)) {
@@ -191,9 +193,15 @@ struct LiquidGlassTool: View {
         return .effects
     }
 
+    private func matches(_ tweak: SBTweak) -> Bool {
+        guard !query.isEmpty else { return true }
+        return tweak.titleKey.localizedCaseInsensitiveContains(query)
+            || tweak.key.localizedCaseInsensitiveContains(query)
+    }
+
     private func expandedBinding(for category: GlassCategory) -> Binding<Bool> {
         Binding(
-            get: { expanded.contains(category) },
+            get: { !query.isEmpty || expanded.contains(category) },
             set: { if $0 { expanded.insert(category) } else { expanded.remove(category) } }
         )
     }
