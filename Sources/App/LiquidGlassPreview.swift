@@ -26,7 +26,7 @@ struct LiquidGlassPreview: View {
                     Text(L("App Notification")).fontWeight(.medium)
                     Text(L("This is a notification!"))
                 }
-                .font(.system(size: 14))
+                .font(.footnote)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
@@ -71,9 +71,9 @@ struct LiquidGlassPreview: View {
         } else {
             LinearGradient(
                 colors: [
-                    Color(red: 0.95, green: 0.55, blue: 0.20),
-                    Color(red: 0.60, green: 0.25, blue: 0.55),
-                    Color(red: 0.15, green: 0.20, blue: 0.45),
+                    Color(red: 0.18, green: 0.26, blue: 0.32),
+                    Color(red: 0.48, green: 0.42, blue: 0.36),
+                    Color(red: 0.82, green: 0.68, blue: 0.48),
                 ],
                 startPoint: .topLeading, endPoint: .bottomTrailing)
                 .brightness(-0.05)

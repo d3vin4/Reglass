@@ -29,6 +29,7 @@ targets:
       - Sources/App/Brand.swift
       - Sources/App/SamaeLog.swift
       - Sources/App/SettingsView.swift
+      - Sources/App/SharedViews.swift
       - Sources/App/SandboxTokenView.swift
       - Sources/App/LiquidGlass.swift
       - Sources/App/LiquidGlassPreview.swift

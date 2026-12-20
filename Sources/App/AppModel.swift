@@ -118,13 +118,15 @@ final class AppModel: ObservableObject {
     /// Grants a few representative paths and reports each stage. Runs off the
     /// main thread because the shim blocks on XPC replies.
     func testAccess() {
+        let osVersion = UIDevice.current.systemVersion
+        let deviceModel = UIDevice.current.model
         Task.detached(priority: .userInitiated) {
             func badge(_ ok: Bool) -> String { ok ? "\u{2705}" : "\u{274C}" }
             var sections: [String] = []
 
             sections.append("\u{1F4F1} " + L("App"))
             sections.append("   " + (Bundle.main.bundleIdentifier ?? "?"))
-            sections.append("   iOS " + UIDevice.current.systemVersion + " · " + UIDevice.current.model)
+            sections.append("   iOS " + osVersion + " · " + deviceModel)
 
             let carrier = Hotd0g.carrierStatus()
             let carrierSet = (carrier["set"] as? NSNumber)?.boolValue ?? false

@@ -166,7 +166,7 @@ struct LiquidGlassTool: View {
         var icon: String {
             switch self {
             case .disable: return "eye.slash"
-            case .effects: return "sparkles"
+            case .effects: return "camera.filters"
             case .tuning: return "slider.horizontal.3"
             case .widgets: return "square.grid.2x2"
             case .debug: return "ladybug"
