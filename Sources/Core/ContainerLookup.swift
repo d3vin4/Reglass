@@ -77,4 +77,14 @@ enum ContainerLookup {
         }
         return nil
     }
+
+    /// Every app data container, with the Containers parent and the data root
+    /// granted. Children are not granted individually; callers that read one
+    /// container should grant it first.
+    static func allDataContainers() -> [String] {
+        try? Hotd0g.grant("/private/var/mobile/Containers")
+        try? Hotd0g.grant(dataRoot)
+        guard let uuids = try? FileManager.default.contentsOfDirectory(atPath: dataRoot) else { return [] }
+        return uuids.map { dataRoot + "/" + $0 }
+    }
 }
