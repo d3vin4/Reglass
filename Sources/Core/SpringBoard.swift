@@ -29,6 +29,8 @@ struct SBTweak: Identifiable {
     var onValue: Any? = nil
     /// Minimum major iOS version this tweak applies to; hidden on older systems.
     var minOSMajor: Int? = nil
+    /// Maximum major iOS version this tweak applies to; hidden on newer systems.
+    var maxOSMajor: Int? = nil
     /// Companion boolean keys in the same domain toggled alongside `key`.
     var companionKeys: [String] = []
     /// When set, this is a numeric value driven by a slider instead of a plain
@@ -73,7 +75,7 @@ struct SBSliderSpec {
 enum SBCatalog {
     static let groups: [String] = [
         "Dynamic Island", "Lock Screen", "Power", "Date & Time", "Status Bar",
-        "Control Center", "AirDrop", "Writing Direction", "Liquid Glass", "Animations", "Experimental", "Gestures", "Diagnostics", "Camera", "Demo Mode",
+        "Control Center", "AirDrop", "Writing Direction", "Liquid Glass", "Liquid Glass (GoldenNugget)", "Animations", "Experimental", "Gestures", "Diagnostics", "Camera", "Demo Mode",
         "Display", "Safari", "Clipboard", "Accessibility", "Wi-Fi", "Developer",
     ]
 
@@ -284,7 +286,8 @@ enum SBCatalog {
                 detailKey: "Reverts the UI to the iOS 18 non-glass style. On iOS 27+ this may cause visual bugs, especially in Control Center."),
         SBTweak(key: "SolariumForceFallback", domain: .globalPreferences, group: "Liquid Glass",
                 titleKey: "Enable Solarium Fallback",
-                detailKey: "Gives every Liquid Glass element a gray background instead of the glass material."),
+                detailKey: "Gives every Liquid Glass element a gray background instead of the glass material.",
+                maxOSMajor: 26),
         SBTweak(key: "SolariumDisableOuterRefraction", domain: .globalPreferences, group: "Liquid Glass",
                 titleKey: "Disable Outer Refraction",
                 detailKey: "Removes the outer refraction/edge bending on Liquid Glass surfaces."),
@@ -398,7 +401,7 @@ enum SBCatalog {
                 titleKey: "Show Wi-Fi UI",
                 detailKey: "Reveals additional hidden Wi-Fi interface options in Settings.",
                 onValue: "true"),
-    ]
+    ] + goldenNuggetGlassTweaks
 
     /// On iOS 27+, `/private/var/mobile/Library/Preferences/com.apple.springboard.plist`
     /// is unwritable from a sandboxed app and SpringBoard does not pick up its keys
@@ -413,7 +416,9 @@ enum SBCatalog {
     /// those writes are expected to stick.
     static var availableTweaks: [SBTweak] {
         let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
-        return tweaks.filter { ($0.minOSMajor ?? 0) <= major }
+        return tweaks.filter {
+            ($0.minOSMajor ?? 0) <= major && major <= ($0.maxOSMajor ?? Int.max)
+        }
     }
 
     static var availableGroups: [String] {

@@ -12,6 +12,7 @@ Facet incorporates ideas, protocols, or code adapted from the following open-sou
   - https://github.com/LinkPass888/AirBeep
 - **Nugget / GoldenNugget** — `leminlimez` / `GoldensHQ`, status bar override structure and preference key references.
   - https://github.com/leminlimez/Nugget
+  - The Liquid Glass preference catalog in `Sources/Core/LiquidGlassGoldenNugget.swift` is ported from [GoldenNugget-mobile](https://github.com/GoldensHQ/GoldenNugget-mobile), which is licensed **AGPL-3.0**. Distributing a build that includes it requires complying with AGPL-3.0 for the combined work.
 
 ## ZIPFoundation
 

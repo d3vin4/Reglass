@@ -121,7 +121,7 @@ struct ToolsView: View {
                 }
                 .themedCard()
                 NavigationLink {
-                    SpringBoardTool(domains: [.springboard, .globalPreferences, .sharingd, .coreAnimation, .safari, .pasteboard, .accessibility, .coreMotion, .appStore, .backboardd, .wifiUI], titleKey: "System Tweaks", hiddenGroups: ["Liquid Glass"])
+                    SpringBoardTool(domains: [.springboard, .globalPreferences, .sharingd, .coreAnimation, .safari, .pasteboard, .accessibility, .coreMotion, .appStore, .backboardd, .wifiUI], titleKey: "System Tweaks", hiddenGroups: ["Liquid Glass", "Liquid Glass (GoldenNugget)"])
                 } label: {
                     ToolRow(icon: "switch.2", tint: .indigo,
                             title: L("System Tweaks"),

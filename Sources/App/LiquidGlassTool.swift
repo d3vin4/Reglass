@@ -15,6 +15,14 @@ struct LiquidGlassTool: View {
     @EnvironmentObject private var app: AppModel
 
     private let glassGroup = "Liquid Glass"
+    private let goldenGroup = "Liquid Glass (GoldenNugget)"
+    @State private var showGolden = false
+
+    /// Every domain touched by a tweak on this screen, so Apply covers the
+    /// SwiftUI / chronod / Accessibility entries ported from GoldenNugget too.
+    private var glassDomains: Set<PlistDomain> {
+        Set((SBCatalog.tweaks(in: glassGroup) + SBCatalog.tweaks(in: goldenGroup)).map(\.domain))
+    }
 
     private var disableGlassBinding: Binding<Bool> {
         Binding(get: { sb.state["com.apple.SwiftUI.DisableSolarium"] ?? false },
@@ -30,6 +38,7 @@ struct LiquidGlassTool: View {
             previewSection
             warningSection
             systemGlassSection
+            goldenGlassSection
             xSection
         }
         .navigationTitle(L("Liquid Glass"))
@@ -40,9 +49,9 @@ struct LiquidGlassTool: View {
         .refreshable { await store.bootstrap() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(L("Apply")) { Task { await sb.apply(domains: [.globalPreferences, .uiKit]) } }
+                Button(L("Apply")) { Task { await sb.apply(domains: glassDomains) } }
                     .fontWeight(.semibold)
-                    .disabled(sb.busy || !sb.isDirty(for: [.globalPreferences, .uiKit]))
+                    .disabled(sb.busy || !sb.isDirty(for: glassDomains))
             }
         }
         .overlay { if sb.busy { BusyOverlay(title: sb.busyTitle, log: sb.log) } }
@@ -102,37 +111,7 @@ struct LiquidGlassTool: View {
     private var systemGlassSection: some View {
         Section {
             ForEach(SBCatalog.tweaks(in: glassGroup)) { tweak in
-                if tweak.explicitTriState {
-                    HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L(tweak.titleKey))
-                            Text(L(tweak.detailKey)).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        let triState = sb.explicitState[tweak.key] ?? "unset"
-                        Button {
-                            sb.explicitState[tweak.key] =
-                                triState == "unset" ? "true" : (triState == "true" ? "false" : "unset")
-                        } label: {
-                            Text(verbatim: triState == "unset" ? "—" : triState)
-                                .font(.caption.monospaced().weight(.semibold))
-                                .frame(minWidth: 52)
-                        }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(triState == "true" ? .green : (triState == "false" ? .red : .secondary))
-                        .fixedSize()
-                    }
-                } else {
-                    Toggle(isOn: Binding(
-                        get: { sb.state[tweak.key] ?? false },
-                        set: { sb.state[tweak.key] = $0 })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L(tweak.titleKey))
-                            Text(L(tweak.detailKey)).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                tweakRow(tweak)
             }
         } header: {
             Label(L("System glass"), systemImage: "drop")
@@ -141,6 +120,103 @@ struct LiquidGlassTool: View {
                 .font(.footnote)
         }
         .themedCard()
+    }
+
+    /// Extra Liquid Glass preference catalog ported from GoldenNugget-mobile.
+    @ViewBuilder
+    private var goldenGlassSection: some View {
+        let tweaks = SBCatalog.tweaks(in: goldenGroup)
+        if !tweaks.isEmpty {
+            Section {
+                DisclosureGroup(isExpanded: $showGolden) {
+                    ForEach(tweaks) { tweak in
+                        tweakRow(tweak)
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("GoldenNugget glass catalog"))
+                        Text("\(tweaks.count) " + L("extra glass keys ported from GoldenNugget-mobile."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Label(L("Advanced glass"), systemImage: "slider.horizontal.3")
+            } footer: {
+                Text(L("Ported from GoldenNugget-mobile. These keys are experimental: many only exist on iOS 27+, some are debug-only, and GoldenNugget normally writes them to Managed Preferences while Samae writes the user-domain file. Force-restart and verify each change."))
+                    .font(.footnote)
+            }
+            .themedCard()
+        }
+    }
+
+    /// One catalog row: text field / tri-state / toggle, plus a slider for
+    /// numeric specs. Mirrors the row used by SpringBoardTool.
+    @ViewBuilder
+    private func tweakRow(_ tweak: SBTweak) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if tweak.textField {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L(tweak.titleKey))
+                    Text(L(tweak.detailKey)).font(.caption).foregroundStyle(.secondary)
+                    TextField(L(tweak.placeholderKey ?? "Value"), text: textBinding(for: tweak.key))
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled(true)
+                }
+            } else if tweak.explicitTriState {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L(tweak.titleKey))
+                        Text(L(tweak.detailKey)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    let triState = sb.explicitState[tweak.key] ?? "unset"
+                    Button {
+                        sb.explicitState[tweak.key] =
+                            triState == "unset" ? "true" : (triState == "true" ? "false" : "unset")
+                    } label: {
+                        Text(verbatim: triState == "unset" ? "—" : triState)
+                            .font(.caption.monospaced().weight(.semibold))
+                            .frame(minWidth: 52)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(triState == "true" ? .green : (triState == "false" ? .red : .secondary))
+                    .fixedSize()
+                }
+            } else {
+                Toggle(isOn: boolBinding(for: tweak.key)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L(tweak.titleKey))
+                        Text(L(tweak.detailKey)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let spec = tweak.slider, sb.state[tweak.key] == true {
+                HStack {
+                    Slider(value: sliderBinding(for: tweak.key, spec: spec),
+                           in: spec.minValue...spec.maxValue, step: spec.step)
+                    Text(spec.isFloat
+                         ? String(format: "%.2f", sb.sliderValues[tweak.key] ?? spec.defaultValue)
+                             + (spec.unitKey.isEmpty ? "" : " " + L(spec.unitKey))
+                         : "\(Int((sb.sliderValues[tweak.key] ?? spec.defaultValue).rounded())) \(L(spec.unitKey))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 64, alignment: .trailing)
+                }
+            }
+        }
+    }
+
+    private func boolBinding(for key: String) -> Binding<Bool> {
+        Binding(get: { sb.state[key] ?? false }, set: { sb.state[key] = $0 })
+    }
+
+    private func textBinding(for key: String) -> Binding<String> {
+        Binding(get: { sb.textValues[key] ?? "" }, set: { sb.textValues[key] = $0 })
+    }
+
+    private func sliderBinding(for key: String, spec: SBSliderSpec) -> Binding<Double> {
+        Binding(get: { sb.sliderValues[key] ?? spec.defaultValue }, set: { sb.sliderValues[key] = $0 })
     }
 
     /// X (Twitter) in-app Liquid Glass redesign.

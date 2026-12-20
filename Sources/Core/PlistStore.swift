@@ -20,6 +20,8 @@ enum PlistDomain: String, CaseIterable {
     case backboardd = "com.apple.backboardd"
     case wifiUI = "com.apple.wifi.ui"
     case uiKit = "com.apple.UIKit"
+    case swiftui = "com.apple.SwiftUI"
+    case chronod = "com.apple.chronod"
     case softwareUpdateServices = "com.apple.softwareupdateservicesd"
     case mobileSoftwareUpdate = "com.apple.MobileSoftwareUpdate"
     case demoSettings = "com.apple.demo-settings"
