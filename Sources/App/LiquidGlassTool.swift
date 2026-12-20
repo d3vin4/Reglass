@@ -15,6 +15,7 @@ struct LiquidGlassTool: View {
     @EnvironmentObject private var app: AppModel
 
     @State private var expanded: Set<GlassCategory> = []
+    @State private var previewTweak: SBTweak?
 
     private var allGlassTweaks: [SBTweak] { SBCatalog.liquidGlassTweaks }
 
@@ -46,6 +47,11 @@ struct LiquidGlassTool: View {
         .task { if store.phase == .idle { await store.bootstrap() } }
         .task { await sb.load() }
         .refreshable { await store.bootstrap() }
+        .sheet(item: $previewTweak) { tweak in
+            GlassTweakPreviewSheet(tweak: tweak, model: sb,
+                                   now: sb.diskValues[tweak.key] ?? "?",
+                                   next: desiredDescription(for: tweak))
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(L("Apply")) { Task { await sb.apply(domains: glassDomains) } }
@@ -263,28 +269,38 @@ struct LiquidGlassTool: View {
     private func statePreview(_ tweak: SBTweak) -> some View {
         let now = sb.diskValues[tweak.key] ?? "?"
         let next = desiredDescription(for: tweak)
-        HStack(alignment: .center, spacing: 10) {
-            GlassTweakSwatch(tweak: tweak, on: sb.state[tweak.key] ?? false)
-                .frame(width: 46, height: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text("≈").foregroundStyle(.secondary)
-                    Text("now").foregroundStyle(.secondary)
-                    Text(now).monospacedDigit()
-                    if let next, next != now {
-                        Image(systemName: "arrow.right").font(.system(size: 8))
-                            .foregroundStyle(.secondary)
-                        Text(next).monospacedDigit().foregroundStyle(Color.accentColor)
+        Button {
+            previewTweak = tweak
+        } label: {
+            HStack(alignment: .center, spacing: 10) {
+                GlassTweakSwatch(tweak: tweak, on: sb.state[tweak.key] ?? false)
+                    .frame(width: 46, height: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text("≈").foregroundStyle(.secondary)
+                        Text("now").foregroundStyle(.secondary)
+                        Text(now).monospacedDigit()
+                        if let next, next != now {
+                            Image(systemName: "arrow.right").font(.system(size: 8))
+                                .foregroundStyle(.secondary)
+                            Text(next).monospacedDigit().foregroundStyle(Color.accentColor)
+                        }
                     }
+                    .font(.caption2)
+                    Text("\(tweak.domain.fileName) · \(tweak.key)")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
-                .font(.caption2)
-                Text("\(tweak.domain.fileName) · \(tweak.key)")
-                    .font(.system(size: 9, design: .monospaced))
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption2)
                     .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .padding(.vertical, 2)
     }
 
@@ -416,6 +432,82 @@ private struct GlassTweakSwatch: View {
             Color.clear.samaeGlassSurface(cornerRadius: 8, tint: .white.opacity(highlight))
         } else {
             Color.white.opacity(highlight * 0.4)
+        }
+    }
+}
+
+/// Real rendered before/after images for one setting, using the same
+/// LiquidGlassPreview as the top of the tool. Only the Disable and Fallback
+/// keys have a rendered model; the rest show identical images plus a note.
+private struct GlassTweakPreviewSheet: View {
+    let tweak: SBTweak
+    @ObservedObject var model: SpringBoardModel
+    let now: String
+    let next: String?
+    @AppStorage(AppThemeStore.key) private var themeID = "default"
+    @Environment(\.dismiss) private var dismiss
+
+    private var isModeled: Bool {
+        tweak.key == "com.apple.SwiftUI.DisableSolarium"
+            || tweak.key.lowercased().contains("fallback")
+    }
+
+    private func disabled(_ on: Bool) -> Bool {
+        let base = model.state["com.apple.SwiftUI.DisableSolarium"] ?? false
+        return base || (on && tweak.key == "com.apple.SwiftUI.DisableSolarium")
+    }
+
+    private func fallback(_ on: Bool) -> Bool {
+        let base = model.state["SolariumForceFallback"] ?? false
+        return base || (on && tweak.key.lowercased().contains("fallback"))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(L(tweak.titleKey)).font(.headline)
+                    Text(L(tweak.detailKey)).font(.footnote).foregroundStyle(.secondary)
+
+                    previewPair(title: L("Before"), on: false)
+                    previewPair(title: L("After turning on"), on: true)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        LabeledContent(L("On disk"), value: now)
+                        if let next {
+                            LabeledContent(L("After Apply"), value: next)
+                        }
+                        Text("\(tweak.domain.fileName) · \(tweak.key)")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.caption)
+
+                    if !isModeled {
+                        Text(L("No rendered model exists for this key, so both images look the same. Check the value and description above."))
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(L("Preview"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L("Done")) { dismiss() }
+                }
+            }
+            .themedScreenBackground(themeID)
+        }
+    }
+
+    @ViewBuilder
+    private func previewPair(title: String, on: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            LiquidGlassPreview(lgDisabled: .constant(disabled(on)),
+                               lgFallback: .constant(fallback(on)))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 }
