@@ -446,12 +446,23 @@ enum SBCatalog {
     static func tweaks(for domain: PlistDomain) -> [SBTweak] {
         availableTweaks.filter { $0.domain == domain }
     }
+
+    /// Groups that belong to the Liquid Glass tool.
+    static let liquidGlassGroups = ["Liquid Glass", "Liquid Glass (GoldenNugget)"]
+
+    /// Every available Liquid Glass row (system switches + the GoldenNugget port).
+    static var liquidGlassTweaks: [SBTweak] {
+        availableTweaks.filter { liquidGlassGroups.contains($0.group) }
+    }
 }
 
 @MainActor
 final class SpringBoardModel: ObservableObject {
     /// Desired on/off state per key, seeded from disk.
     @Published var state: [String: Bool] = [:]
+    /// Human-readable current value per key, read from disk on load and
+    /// updated after a successful apply. Drives the per-setting previews.
+    @Published var diskValues: [String: String] = [:]
     /// Desired slider value (in the tweak's own units) per slider-tweak key.
     @Published var sliderValues: [String: Double] = [:]
     @Published var busy = false
@@ -502,21 +513,29 @@ final class SpringBoardModel: ObservableObject {
         guard !loaded else { return }
         let store = PlistStore.shared
         let activeDomains = Array(Set(SBCatalog.availableTweaks.map(\.domain)))
-        let (snapshot, sliders, texts, explicit): ([String: Bool], [String: Double], [String: String], [String: String]) = await Task.detached {
+        let (snapshot, sliders, texts, explicit, disks): ([String: Bool], [String: Double], [String: String], [String: String], [String: String]) = await Task.detached {
             var result: [String: Bool] = [:]
             var sliderResult: [String: Double] = [:]
             var textResult: [String: String] = [:]
             var explicitResult: [String: String] = [:]
+            var diskResult: [String: String] = [:]
             for domain in activeDomains {
                 let dict = store.dictionary(for: domain)
                 for tweak in SBCatalog.tweaks(for: domain) {
                     if tweak.textField {
                         textResult[tweak.key] = dict[tweak.key] as? String ?? ""
+                        let stored = dict[tweak.key] as? String
+                        diskResult[tweak.key] = stored.map { $0.isEmpty ? "(empty)" : $0 } ?? "not set"
                         continue
                     }
                     if tweak.explicitTriState {
-                        if let v = dict[tweak.key] as? Bool { explicitResult[tweak.key] = v ? "true" : "false" }
-                        else { explicitResult[tweak.key] = "unset" }
+                        if let v = dict[tweak.key] as? Bool {
+                            explicitResult[tweak.key] = v ? "true" : "false"
+                            diskResult[tweak.key] = v ? "true" : "false"
+                        } else {
+                            explicitResult[tweak.key] = "unset"
+                            diskResult[tweak.key] = "unset"
+                        }
                         continue
                     }
                     if let spec = tweak.slider {
@@ -524,17 +543,22 @@ final class SpringBoardModel: ObservableObject {
                         if let raw = dict[tweak.key] as? NSNumber {
                             sliderResult[tweak.key] = (raw.doubleValue / spec.secondsMultiplier)
                                 .clamped(spec.minValue, spec.maxValue)
+                            diskResult[tweak.key] = "\(raw.doubleValue)"
                         } else {
                             sliderResult[tweak.key] = spec.defaultValue
+                            diskResult[tweak.key] = "not set"
                         }
                     } else if tweak.onValue != nil {
                         result[tweak.key] = dict[tweak.key] != nil
+                        diskResult[tweak.key] = dict[tweak.key] != nil ? "set" : "not set"
                     } else {
-                        result[tweak.key] = (dict[tweak.key] as? Bool) ?? false
+                        let stored = dict[tweak.key] as? Bool
+                        result[tweak.key] = stored ?? false
+                        diskResult[tweak.key] = stored.map { $0 ? "true" : "false" } ?? "not set"
                     }
                 }
             }
-            return (result, sliderResult, textResult, explicitResult)
+            return (result, sliderResult, textResult, explicitResult, diskResult)
         }.value
         state = snapshot
         baseline = snapshot
@@ -544,6 +568,7 @@ final class SpringBoardModel: ObservableObject {
         baselineSliders = sliders
         textValues = texts
         baselineText = texts
+        diskValues = disks
         loaded = true
         SamaeLog.shared.append("[springboard] loaded \(snapshot.count) toggles from system plists")
     }
@@ -664,14 +689,26 @@ final class SpringBoardModel: ObservableObject {
             for tweak in SBCatalog.availableTweaks(for: domains) {
                 if tweak.textField {
                     baselineText[tweak.key] = textValues[tweak.key] ?? ""
+                    let text = textValues[tweak.key] ?? ""
+                    diskValues[tweak.key] = text.isEmpty ? "(empty)" : text
                     continue
                 }
                 if tweak.explicitTriState {
                     baselineExplicit[tweak.key] = explicitState[tweak.key] ?? "unset"
+                    diskValues[tweak.key] = explicitState[tweak.key] ?? "unset"
                     continue
                 }
                 baseline[tweak.key] = desired[tweak.key]
                 if tweak.slider != nil { baselineSliders[tweak.key] = desiredSliders[tweak.key] }
+                if let spec = tweak.slider {
+                    diskValues[tweak.key] = desired[tweak.key] == true
+                        ? "\((desiredSliders[tweak.key] ?? spec.defaultValue).clamped(spec.minValue, spec.maxValue))"
+                        : "not set"
+                } else if tweak.onValue != nil {
+                    diskValues[tweak.key] = desired[tweak.key] == true ? "set" : "not set"
+                } else {
+                    diskValues[tweak.key] = desired[tweak.key] == true ? "true" : "false"
+                }
             }
             suggestRespring = !requiresReboot
             if flags.reverted {

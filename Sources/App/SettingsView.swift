@@ -323,6 +323,11 @@ struct SettingsView: View {
                     Label(L("Diagnostics"), systemImage: "stethoscope")
                 }
                 NavigationLink {
+                    ProbeView()
+                } label: {
+                    Label(L("Probe"), systemImage: "antenna.radiowaves.left.and.right")
+                }
+                NavigationLink {
                     CreditsView()
                 } label: {
                     Label(L("Credits & Licenses"), systemImage: "text.book.closed")

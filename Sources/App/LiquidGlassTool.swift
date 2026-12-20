@@ -14,13 +14,9 @@ struct LiquidGlassTool: View {
     @EnvironmentObject private var sb: SpringBoardModel
     @EnvironmentObject private var app: AppModel
 
-    private let glassGroup = "Liquid Glass"
-    private let goldenGroup = "Liquid Glass (GoldenNugget)"
     @State private var expanded: Set<GlassCategory> = []
 
-    private var allGlassTweaks: [SBTweak] {
-        SBCatalog.tweaks(in: glassGroup) + SBCatalog.tweaks(in: goldenGroup)
-    }
+    private var allGlassTweaks: [SBTweak] { SBCatalog.liquidGlassTweaks }
 
     /// Every domain touched by a tweak on this screen, so Apply covers the
     /// SwiftUI / chronod / Accessibility entries ported from GoldenNugget too.
@@ -257,7 +253,56 @@ struct LiquidGlassTool: View {
                         .frame(width: 64, alignment: .trailing)
                 }
             }
+            statePreview(tweak)
         }
+    }
+
+    /// Per-setting preview: approximate glass sample plus the value currently
+    /// on disk and the value Apply will write.
+    @ViewBuilder
+    private func statePreview(_ tweak: SBTweak) -> some View {
+        let now = sb.diskValues[tweak.key] ?? "?"
+        let next = desiredDescription(for: tweak)
+        HStack(alignment: .center, spacing: 10) {
+            GlassTweakSwatch(tweak: tweak, on: sb.state[tweak.key] ?? false)
+                .frame(width: 46, height: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text("≈").foregroundStyle(.secondary)
+                    Text("now").foregroundStyle(.secondary)
+                    Text(now).monospacedDigit()
+                    if let next, next != now {
+                        Image(systemName: "arrow.right").font(.system(size: 8))
+                            .foregroundStyle(.secondary)
+                        Text(next).monospacedDigit().foregroundStyle(Color.accentColor)
+                    }
+                }
+                .font(.caption2)
+                Text("\(tweak.domain.fileName) · \(tweak.key)")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// What Apply will write for this row with the current selection.
+    private func desiredDescription(for tweak: SBTweak) -> String? {
+        if tweak.textField {
+            let text = sb.textValues[tweak.key] ?? ""
+            return text.isEmpty ? "(empty)" : text
+        }
+        if tweak.explicitTriState { return sb.explicitState[tweak.key] ?? "unset" }
+        if sb.state[tweak.key] == true {
+            if let spec = tweak.slider {
+                let value = sb.sliderValues[tweak.key] ?? spec.defaultValue
+                return spec.isFloat ? String(format: "%.2f", value) : "\(Int(value.rounded()))"
+            }
+            return "\(tweak.onValue ?? true)"
+        }
+        return (tweak.slider == nil && tweak.onValue == nil) ? "false" : "not set"
     }
 
     private func boolBinding(for key: String) -> Binding<Bool> {
@@ -330,5 +375,47 @@ struct LiquidGlassTool: View {
             }
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// Tiny approximate glass sample for a catalog row: flat when Liquid Glass is
+/// disabled, gray for a fallback key, dimmer highlight for specular keys.
+private struct GlassTweakSwatch: View {
+    let tweak: SBTweak
+    let on: Bool
+
+    private var isFlat: Bool { on && tweak.key == "com.apple.SwiftUI.DisableSolarium" }
+    private var isFallback: Bool { on && tweak.key.lowercased().contains("fallback") }
+    private var highlight: Double {
+        guard on else { return 0.35 }
+        let key = tweak.key.lowercased()
+        if key.contains("specular") || key.contains("highlight") || key.contains("shine") {
+            return 0.0
+        }
+        return 0.35
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.orange, .purple, .blue],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            Text("Aa").font(.caption2.weight(.semibold)).foregroundStyle(.white)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay { surface }
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var surface: some View {
+        if isFlat {
+            Color.black.opacity(0.55)
+        } else if isFallback {
+            Color(.systemGray).opacity(0.85)
+        } else if #available(iOS 26.0, *) {
+            Color.clear.samaeGlassSurface(cornerRadius: 8, tint: .white.opacity(highlight))
+        } else {
+            Color.white.opacity(highlight * 0.4)
+        }
     }
 }
