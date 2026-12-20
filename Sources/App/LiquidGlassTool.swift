@@ -436,9 +436,9 @@ private struct GlassTweakSwatch: View {
     }
 }
 
-/// Real rendered before/after images for one setting, using the same
-/// LiquidGlassPreview as the top of the tool. Only the Disable and Fallback
-/// keys have a rendered model; the rest show identical images plus a note.
+/// Simulated before/after sample for one setting, plus its on-disk value and
+/// the value Apply will write. The images come from GlassSimView, a plain
+/// SwiftUI approximation driven by the key name - not Apple's renderer.
 private struct GlassTweakPreviewSheet: View {
     let tweak: SBTweak
     @ObservedObject var model: SpringBoardModel
@@ -447,19 +447,18 @@ private struct GlassTweakPreviewSheet: View {
     @AppStorage(AppThemeStore.key) private var themeID = "default"
     @Environment(\.dismiss) private var dismiss
 
-    private var isModeled: Bool {
-        tweak.key == "com.apple.SwiftUI.DisableSolarium"
-            || tweak.key.lowercased().contains("fallback")
+    private var currentOn: Bool {
+        if tweak.textField { return !(model.textValues[tweak.key] ?? "").isEmpty }
+        if tweak.explicitTriState { return (model.explicitState[tweak.key] ?? "unset") == "true" }
+        return model.state[tweak.key] ?? false
     }
 
-    private func disabled(_ on: Bool) -> Bool {
-        let base = model.state["com.apple.SwiftUI.DisableSolarium"] ?? false
-        return base || (on && tweak.key == "com.apple.SwiftUI.DisableSolarium")
-    }
+    private var targetOn: Bool { !currentOn }
 
-    private func fallback(_ on: Bool) -> Bool {
-        let base = model.state["SolariumForceFallback"] ?? false
-        return base || (on && tweak.key.lowercased().contains("fallback"))
+    private func sim(on: Bool) -> GlassSimParams {
+        GlassSimulator.params(for: tweak, on: on,
+                              sliderValue: model.sliderValues[tweak.key],
+                              text: model.textValues[tweak.key] ?? "")
     }
 
     var body: some View {
@@ -469,8 +468,27 @@ private struct GlassTweakPreviewSheet: View {
                     Text(L(tweak.titleKey)).font(.headline)
                     Text(L(tweak.detailKey)).font(.footnote).foregroundStyle(.secondary)
 
-                    previewPair(title: L("Before"), on: false)
-                    previewPair(title: L("After turning on"), on: true)
+                    HStack(alignment: .top, spacing: 10) {
+                        previewPair(title: L("Before"), params: sim(on: currentOn))
+                        previewPair(title: targetOn ? L("After turning on") : L("After turning off"),
+                                    params: sim(on: targetOn))
+                    }
+
+                    let changes = sim(on: targetOn).changes(from: sim(on: currentOn))
+                    if !changes.isEmpty {
+                        VStack(alignment: .leading, spacing: 3) {
+                            ForEach(changes) { change in
+                                HStack {
+                                    Text(change.name)
+                                    Spacer(minLength: 0)
+                                    Text("\(change.from) → \(change.to)")
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                }
+                                .font(.caption)
+                            }
+                        }
+                    }
 
                     VStack(alignment: .leading, spacing: 4) {
                         LabeledContent(L("On disk"), value: now)
@@ -483,10 +501,8 @@ private struct GlassTweakPreviewSheet: View {
                     }
                     .font(.caption)
 
-                    if !isModeled {
-                        Text(L("No rendered model exists for this key, so both images look the same. Check the value and description above."))
-                            .font(.footnote).foregroundStyle(.orange)
-                    }
+                    Text(L("Approximate simulation built from the key name - not Apple's actual renderer."))
+                        .font(.footnote).foregroundStyle(.orange)
                 }
                 .padding()
             }
@@ -502,12 +518,10 @@ private struct GlassTweakPreviewSheet: View {
     }
 
     @ViewBuilder
-    private func previewPair(title: String, on: Bool) -> some View {
+    private func previewPair(title: String, params: GlassSimParams) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            LiquidGlassPreview(lgDisabled: .constant(disabled(on)),
-                               lgFallback: .constant(fallback(on)))
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            GlassSimView(params: params)
         }
     }
 }
