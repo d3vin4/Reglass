@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-//  SamaeApp.swift
+//  CardFaceApp.swift
+//  ReGlass app entry.
 //
 
 import SwiftUI
@@ -8,25 +9,17 @@ import UIKit
 import UniformTypeIdentifiers
 
 @main
-struct SamaeApp: App {
+struct ReGlassApp: App {
     @StateObject private var model = AppModel()
     @StateObject private var springboard = SpringBoardModel()
-    @StateObject private var statusBar = StatusBarModel()
-    @StateObject private var tones = ToneModel()
-    @StateObject private var iconTheme = IconThemeModel()
-    @StateObject private var badges = BadgeModel()
-    @StateObject private var updates = UpdateModel()
     @StateObject private var localization = LocalizationManager.shared
 
     init() {
         // First-launch defaults: a lavender glass look at 20% card opacity.
-        // Users who've already set their own values keep them (register is
-        // only used for keys with no stored value).
         UserDefaults.standard.register(defaults: [
             AppThemeStore.key: "glassLavender",
             ThemeStyle.cardOpacityKey: 0.2,
         ])
-        StorageMigration.run()
         Hotd0g.consumeSavedTokens()
         UIDocumentPickerViewController.samaeInstallFolderPickerFix()
     }
@@ -36,11 +29,6 @@ struct SamaeApp: App {
             RootView()
                 .environmentObject(model)
                 .environmentObject(springboard)
-                .environmentObject(statusBar)
-                .environmentObject(tones)
-                .environmentObject(iconTheme)
-                .environmentObject(badges)
-                .environmentObject(updates)
                 .environment(\.locale, localization.code.isEmpty
                              ? Locale.autoupdatingCurrent
                              : Locale(identifier: localization.code))

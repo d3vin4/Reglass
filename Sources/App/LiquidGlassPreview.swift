@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 //  LiquidGlassPreview.swift
-//  Shows a small notification + two action buttons on a sample wallpaper so
-//  the user can see what the Disable / Fallback switches do before they
-//  apply. Self-contained: no asset image required — falls back to a gradient.
+//  Shows a small notification, action buttons and a floating tab bar on a
+//  sample wallpaper so the user can see what the Disable / Fallback switches
+//  do before they apply. Self-contained: no asset image required.
 //
 
 import SwiftUI
@@ -12,8 +12,10 @@ struct LiquidGlassPreview: View {
     @Binding var lgDisabled: Bool
     @Binding var lgFallback: Bool
 
+    private let tabIcons = ["house.fill", "magnifyingglass", "plus", "person.fill"]
+
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 18) {
             HStack(spacing: 12) {
                 Image(systemName: "wrench.and.screwdriver")
                     .foregroundStyle(.white)
@@ -42,6 +44,16 @@ struct LiquidGlassPreview: View {
                     .modifier(ActionBG(lgDisabled: lgDisabled, lgFallback: lgFallback))
             }
             .padding(.horizontal, 30)
+
+            HStack(spacing: 26) {
+                ForEach(tabIcons, id: \.self) { icon in
+                    Image(systemName: icon)
+                        .font(.system(size: 18, weight: .semibold))
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 11)
+            .modifier(TabBarBG(lgDisabled: lgDisabled, lgFallback: lgFallback))
 
             Capsule().frame(width: 145, height: 4)
         }
@@ -102,6 +114,25 @@ private struct NotificationBG: ViewModifier {
                 content.samaeGlassSurface(cornerRadius: 26, tint: .white.opacity(0.18))
             } else {
                 content.background(.ultraThinMaterial).clipShape(RoundedRectangle(cornerRadius: 26))
+            }
+        }
+    }
+}
+
+private struct TabBarBG: ViewModifier {
+    var lgDisabled: Bool
+    var lgFallback: Bool
+
+    func body(content: Content) -> some View {
+        if lgDisabled {
+            content.background(.ultraThinMaterial).clipShape(Capsule())
+        } else if lgFallback {
+            content.background(Color(.systemGray)).clipShape(Capsule())
+        } else {
+            if #available(iOS 26.0, *) {
+                content.samaeGlassSurface(cornerRadius: 999, tint: .white.opacity(0.18))
+            } else {
+                content.background(.ultraThinMaterial).clipShape(Capsule())
             }
         }
     }

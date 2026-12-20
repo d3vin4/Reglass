@@ -304,7 +304,7 @@ enum TwitterGlass {
 
     static func probe() -> Result {
         Hotd0g.autoDiscoverCarrier()
-        let name = AppCatalog.name(for: bundleID) ?? "X"
+        let name = "X"
         let containers = twitterContainers()
         guard !containers.isEmpty else { return Result(displayName: name) }
         var allEnabled = true

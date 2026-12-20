@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 //  AboutView.swift
-//  Credits & Diagnostics pages (the About screen was merged into Settings).
+//  Licenses & credits. Every upstream author is credited here.
 //
 
 import SwiftUI
 
-// MARK: - Credits (separate page, like GestaltX)
-
-struct CreditsView: View {
+struct LicenseView: View {
     @AppStorage(AppThemeStore.key) private var themeID = "default"
+
     private struct Credit: Identifiable {
         let id = UUID()
         let name: String
@@ -19,26 +18,26 @@ struct CreditsView: View {
     }
 
     private let credits: [Credit] = [
-        .init(name: "Samae", author: "huami1314", license: "GPL-3.0",
-              url: "https://github.com/huami1314/Samae"),
+        .init(name: "Samae", author: "Mikasa-san", license: "GPL-3.0",
+              url: "https://github.com/Mikasa-san/Samae"),
         .init(name: "hotd0g", author: "Simon Münch (lostfnm)", license: "GPL-3.0",
               url: "https://github.com/lostfnm/hotd0g"),
         .init(name: "blobswap", author: "roooot (ruter)", license: "GPL-3.0",
               url: "https://github.com/rooootdev/blobswap"),
-        .init(name: "WCLab", author: "huami1314", license: "GPL-3.0",
-              url: "https://github.com/huami1314/WCLab"),
         .init(name: "NeoSpring", author: "rooootdev · neonmodder123 · skadz108", license: "GPL-3.0",
               url: "https://github.com/rooootdev/neospring"),
         .init(name: "Ketamine", author: "Nouvborne", license: "GPL-3.0",
               url: "https://github.com/Nouvborne/Ketamine"),
-        .init(name: "AirCard-iOS", author: "Johnny Franks", license: "MIT",
-              url: "https://github.com/Mak5er/AirCard-iOS"),
         .init(name: "AirBeep", author: "LinkPass888", license: "GPL-3.0",
               url: "https://github.com/LinkPass888/AirBeep"),
         .init(name: "Nugget", author: "leminlimez", license: "GPL-3.0",
               url: "https://github.com/leminlimez/Nugget"),
-        .init(name: "GoldenNugget", author: "GoldensHQ", license: "AGPL-3.0",
-              url: "https://github.com/GoldensHQ/GoldenNugget"),
+        .init(name: "GoldenNugget-mobile", author: "GoldensHQ", license: "AGPL-3.0",
+              url: "https://github.com/GoldensHQ/GoldenNugget-mobile"),
+        .init(name: "WCLab", author: "huami1314", license: "GPL-3.0",
+              url: "https://github.com/huami1314/WCLab"),
+        .init(name: "AirCard-iOS", author: "Johnny Franks", license: "MIT",
+              url: "https://github.com/Mak5er/AirCard-iOS"),
         .init(name: "AirliftSilence", author: "YiHoooong", license: "MIT",
               url: "https://github.com/YiHoooong/AirliftSilence"),
     ]
@@ -46,8 +45,8 @@ struct CreditsView: View {
     var body: some View {
         List {
             Section(L("License")) {
-                Text("GNU GPL v3")
-                Text(L("Samae is released under the GNU GPL v3. Source is available in the repository above."))
+                Text("GNU AGPL v3")
+                Text(L("ReGlass is a derivative of Samae (GPL-3.0) and includes Liquid Glass preference data from GoldenNugget-mobile (AGPL-3.0), so the combined work is distributed under AGPL-3.0. Source is available in the repository above."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -76,71 +75,8 @@ struct CreditsView: View {
             }
             .themedCard()
         }
-        .navigationTitle(L("Credits & Licenses"))
+        .navigationTitle(L("Licenses & Credits"))
         .navigationBarTitleDisplayMode(.inline)
         .themedScreenBackground(themeID)
-    }
-}
-
-// MARK: - Diagnostics
-
-struct DiagnosticsView: View {
-    @AppStorage(AppThemeStore.key) private var themeID = "default"
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var springboard: SpringBoardModel
-    @EnvironmentObject private var statusBar: StatusBarModel
-    @State private var text = ""
-    @State private var running = false
-    @State private var copied = false
-
-    var body: some View {
-        List {
-            Section {
-                Button {
-                    Task { await run() }
-                } label: {
-                    HStack {
-                        Label(L("Run diagnostics"), systemImage: "play.circle")
-                        Spacer()
-                        if running { ProgressView() }
-                    }
-                }
-                .disabled(running)
-            }
-            .themedCard()
-            if !text.isEmpty {
-                Section {
-                    Text(text)
-                        .font(.caption2.monospaced())
-                        .textSelection(.enabled)
-                    Button {
-                        UIPasteboard.general.string = text
-                        copied = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
-                    } label: {
-                        Label(copied ? L("Copied") : L("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                    }
-                }
-                .themedCard()
-            }
-        }
-        .navigationTitle(L("Diagnostics"))
-        .navigationBarTitleDisplayMode(.inline)
-        .themedScreenBackground(themeID)
-    }
-
-    private func run() async {
-        running = true
-        await model.runDiagnostics()
-        await springboard.runDiagnostics()
-        await statusBar.runDiagnostics()
-        let tone = await Task.detached { ToneStore.shared.diagnostics() }.value
-        text = [
-            "# Wallet", model.diagnostics,
-            "\n# SpringBoard", springboard.diagnostics,
-            "\n# Status Bar", statusBar.diagnostics,
-            "\n# Call Tones", tone,
-        ].joined(separator: "\n")
-        running = false
     }
 }

@@ -1,4 +1,4 @@
-name: Samae
+name: ReGlass
 options:
   developmentLanguage: en
   deploymentTarget:
@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.5"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGN_STYLE: Automatic
@@ -16,33 +16,56 @@ settings:
     ENABLE_BITCODE: NO
     REGISTER_APP_GROUPS: YES
 
-packages:
-  ZIPFoundation:
-    url: https://github.com/weichsel/ZIPFoundation.git
-    exactVersion: 0.9.21
-
 targets:
-  Samae:
+  ReGlass:
     type: application
     platform: iOS
-    dependencies:
-      - package: ZIPFoundation
-      - target: SamaeWidgets
-        embed: true
     sources:
-      - path: Sources
+      # App
+      - Sources/App/CardFaceApp.swift
+      - Sources/App/RootView.swift
+      - Sources/App/AppModel.swift
+      - Sources/App/AppTheme.swift
+      - Sources/App/Brand.swift
+      - Sources/App/SamaeLog.swift
+      - Sources/App/SettingsView.swift
+      - Sources/App/SandboxTokenView.swift
+      - Sources/App/LiquidGlass.swift
+      - Sources/App/LiquidGlassPreview.swift
+      - Sources/App/LiquidGlassTool.swift
+      - Sources/App/NeoSpringView.swift
+      - Sources/App/TemporaryExport.swift
+      - Sources/App/AboutView.swift
+      # Core
+      - Sources/Core/AccessBridge.swift
+      - Sources/Core/ContainerLookup.swift
+      - Sources/Core/BlobswapImport.swift
+      - Sources/Core/Hotd0g.swift
+      - Sources/Core/MCMExploit.swift
+      - Sources/Core/PlistStore.swift
+      - Sources/Core/SpringBoard.swift
+      - Sources/Core/StoredFile.swift
+      - Sources/Core/GlassStore.swift
+      - Sources/Core/LiquidGlassGoldenNugget.swift
+      # Liquid Glass app-specific
+      - Sources/Glass/TwitterGlass.swift
+      # Objective-C access layer
+      - Sources/Access/Hotd0gShim.m
+      - Sources/Access/bookmark.m
+      # Resources
+      - Sources/Assets.xcassets
+      - path: Sources/Resources
         excludes:
-          - Widgets/**
-          - Resources/VideoCAML
-          - Resources/VideoCAML/**
-      - path: Sources/Resources/VideoCAML
-        type: folder
+          - Displays.json
+          - SilentTones
+          - VideoCAML
+          - changelog.json
     settings:
       base:
-        PRODUCT_NAME: Samae
-        PRODUCT_BUNDLE_IDENTIFIER: com.hitori.samae
+        PRODUCT_NAME: ReGlass
+        PRODUCT_BUNDLE_IDENTIFIER: com.d3vin4.reglass
         INFOPLIST_FILE: Info.plist
-        CODE_SIGN_ENTITLEMENTS: Samae.entitlements
+        CODE_SIGN_ENTITLEMENTS: ReGlass.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Access/CardFace-Bridging-Header.h
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -52,36 +75,8 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         OTHER_LDFLAGS: "-Wl,-no_compact_unwind"
 
-  SamaeWidgets:
-    type: app-extension
-    platform: iOS
-    deploymentTarget: "26.0"
-    sources:
-      - path: Sources/Widgets/SamaeWidgets.swift
-      - path: Sources/Access/Hotd0gShim.m
-      - path: Sources/Access/bookmark.m
-      - path: Sources/Core/Hotd0g.swift
-      - path: Sources/Core/BadgeStore.swift
-      - path: Sources/App/BadgeIntents.swift
-      - path: Sources/Widgets/Resources
-    settings:
-      base:
-        PRODUCT_NAME: SamaeWidgets
-        PRODUCT_BUNDLE_IDENTIFIER: com.hitori.samae.Widgets
-        INFOPLIST_FILE: Sources/Widgets/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Sources/Widgets/SamaeWidgets.entitlements
-        SWIFT_OBJC_BRIDGING_HEADER: Sources/Widgets/WidgetBridge.h
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: WIDGET_EXTENSION
-        CODE_SIGNING_ALLOWED: NO
-        CODE_SIGNING_REQUIRED: NO
-        CODE_SIGN_IDENTITY: ""
-        GENERATE_INFOPLIST_FILE: NO
-        SKIP_INSTALL: YES
-        OTHER_LDFLAGS: "-Wl,-no_compact_unwind"
-
 schemes:
-  Samae:
+  ReGlass:
     build:
       targets:
-        Samae: all
-        SamaeWidgets: all
+        ReGlass: all

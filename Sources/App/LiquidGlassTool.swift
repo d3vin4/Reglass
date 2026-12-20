@@ -15,7 +15,6 @@ struct LiquidGlassTool: View {
     @EnvironmentObject private var app: AppModel
 
     @State private var expanded: Set<GlassCategory> = []
-    @State private var previewTweak: SBTweak?
 
     private var allGlassTweaks: [SBTweak] { SBCatalog.liquidGlassTweaks }
 
@@ -47,11 +46,6 @@ struct LiquidGlassTool: View {
         .task { if store.phase == .idle { await store.bootstrap() } }
         .task { await sb.load() }
         .refreshable { await store.bootstrap() }
-        .sheet(item: $previewTweak) { tweak in
-            GlassTweakPreviewSheet(tweak: tweak, model: sb,
-                                   now: sb.diskValues[tweak.key] ?? "?",
-                                   next: desiredDescription(for: tweak))
-        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(L("Apply")) { Task { await sb.apply(domains: glassDomains) } }
@@ -259,66 +253,7 @@ struct LiquidGlassTool: View {
                         .frame(width: 64, alignment: .trailing)
                 }
             }
-            statePreview(tweak)
         }
-    }
-
-    /// Per-setting preview: approximate glass sample plus the value currently
-    /// on disk and the value Apply will write.
-    @ViewBuilder
-    private func statePreview(_ tweak: SBTweak) -> some View {
-        let now = sb.diskValues[tweak.key] ?? "?"
-        let next = desiredDescription(for: tweak)
-        Button {
-            previewTweak = tweak
-        } label: {
-            HStack(alignment: .center, spacing: 10) {
-                GlassTweakSwatch(tweak: tweak, on: sb.state[tweak.key] ?? false)
-                    .frame(width: 46, height: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text("≈").foregroundStyle(.secondary)
-                        Text("now").foregroundStyle(.secondary)
-                        Text(now).monospacedDigit()
-                        if let next, next != now {
-                            Image(systemName: "arrow.right").font(.system(size: 8))
-                                .foregroundStyle(.secondary)
-                            Text(next).monospacedDigit().foregroundStyle(Color.accentColor)
-                        }
-                    }
-                    .font(.caption2)
-                    Text("\(tweak.domain.fileName) · \(tweak.key)")
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.vertical, 2)
-    }
-
-    /// What Apply will write for this row with the current selection.
-    private func desiredDescription(for tweak: SBTweak) -> String? {
-        if tweak.textField {
-            let text = sb.textValues[tweak.key] ?? ""
-            return text.isEmpty ? "(empty)" : text
-        }
-        if tweak.explicitTriState { return sb.explicitState[tweak.key] ?? "unset" }
-        if sb.state[tweak.key] == true {
-            if let spec = tweak.slider {
-                let value = sb.sliderValues[tweak.key] ?? spec.defaultValue
-                return spec.isFloat ? String(format: "%.2f", value) : "\(Int(value.rounded()))"
-            }
-            return "\(tweak.onValue ?? true)"
-        }
-        return (tweak.slider == nil && tweak.onValue == nil) ? "false" : "not set"
     }
 
     private func boolBinding(for key: String) -> Binding<Bool> {
@@ -349,7 +284,7 @@ struct LiquidGlassTool: View {
             Section("X") {
                 Label(L("File access isn't set up yet."), systemImage: "lock.trianglebadge.exclamationmark")
                     .foregroundStyle(.orange)
-                Text(L("Open Settings → Set Up Access and pick any folder under On My iPhone, or import a Sandbox Token. Samae tries to find one automatically first."))
+                Text(L("Open Settings → Set Up Access and pick any folder under On My iPhone, or import a Sandbox Token. ReGlass tries to find one automatically first."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             .themedCard()
@@ -391,137 +326,5 @@ struct LiquidGlassTool: View {
             }
         }
         .padding(.vertical, 2)
-    }
-}
-
-/// Tiny approximate glass sample for a catalog row: flat when Liquid Glass is
-/// disabled, gray for a fallback key, dimmer highlight for specular keys.
-private struct GlassTweakSwatch: View {
-    let tweak: SBTweak
-    let on: Bool
-
-    private var isFlat: Bool { on && tweak.key == "com.apple.SwiftUI.DisableSolarium" }
-    private var isFallback: Bool { on && tweak.key.lowercased().contains("fallback") }
-    private var highlight: Double {
-        guard on else { return 0.35 }
-        let key = tweak.key.lowercased()
-        if key.contains("specular") || key.contains("highlight") || key.contains("shine") {
-            return 0.0
-        }
-        return 0.35
-    }
-
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [.orange, .purple, .blue],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Text("Aa").font(.caption2.weight(.semibold)).foregroundStyle(.white)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay { surface }
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-
-    @ViewBuilder
-    private var surface: some View {
-        if isFlat {
-            Color.black.opacity(0.55)
-        } else if isFallback {
-            Color(.systemGray).opacity(0.85)
-        } else if #available(iOS 26.0, *) {
-            Color.clear.samaeGlassSurface(cornerRadius: 8, tint: .white.opacity(highlight))
-        } else {
-            Color.white.opacity(highlight * 0.4)
-        }
-    }
-}
-
-/// Simulated before/after sample for one setting, plus its on-disk value and
-/// the value Apply will write. The images come from GlassSimView, a plain
-/// SwiftUI approximation driven by the key name - not Apple's renderer.
-private struct GlassTweakPreviewSheet: View {
-    let tweak: SBTweak
-    @ObservedObject var model: SpringBoardModel
-    let now: String
-    let next: String?
-    @AppStorage(AppThemeStore.key) private var themeID = "default"
-    @Environment(\.dismiss) private var dismiss
-
-    private var currentOn: Bool {
-        if tweak.textField { return !(model.textValues[tweak.key] ?? "").isEmpty }
-        if tweak.explicitTriState { return (model.explicitState[tweak.key] ?? "unset") == "true" }
-        return model.state[tweak.key] ?? false
-    }
-
-    private var targetOn: Bool { !currentOn }
-
-    private func sim(on: Bool) -> GlassSimParams {
-        GlassSimulator.params(for: tweak, on: on,
-                              sliderValue: model.sliderValues[tweak.key],
-                              text: model.textValues[tweak.key] ?? "")
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(L(tweak.titleKey)).font(.headline)
-                    Text(L(tweak.detailKey)).font(.footnote).foregroundStyle(.secondary)
-
-                    HStack(alignment: .top, spacing: 10) {
-                        previewPair(title: L("Before"), params: sim(on: currentOn))
-                        previewPair(title: targetOn ? L("After turning on") : L("After turning off"),
-                                    params: sim(on: targetOn))
-                    }
-
-                    let changes = sim(on: targetOn).changes(from: sim(on: currentOn))
-                    if !changes.isEmpty {
-                        VStack(alignment: .leading, spacing: 3) {
-                            ForEach(changes) { change in
-                                HStack {
-                                    Text(change.name)
-                                    Spacer(minLength: 0)
-                                    Text("\(change.from) → \(change.to)")
-                                        .monospacedDigit()
-                                        .foregroundStyle(.secondary)
-                                }
-                                .font(.caption)
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        LabeledContent(L("On disk"), value: now)
-                        if let next {
-                            LabeledContent(L("After Apply"), value: next)
-                        }
-                        Text("\(tweak.domain.fileName) · \(tweak.key)")
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.secondary)
-                    }
-                    .font(.caption)
-
-                    Text(L("Approximate simulation built from the key name - not Apple's actual renderer."))
-                        .font(.footnote).foregroundStyle(.orange)
-                }
-                .padding()
-            }
-            .navigationTitle(L("Preview"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(L("Done")) { dismiss() }
-                }
-            }
-            .themedScreenBackground(themeID)
-        }
-    }
-
-    @ViewBuilder
-    private func previewPair(title: String, params: GlassSimParams) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            GlassSimView(params: params)
-        }
     }
 }
