@@ -16,12 +16,16 @@ struct LiquidGlassTool: View {
 
     private let glassGroup = "Liquid Glass"
     private let goldenGroup = "Liquid Glass (GoldenNugget)"
-    @State private var showGolden = false
+    @State private var expanded: Set<GlassCategory> = []
+
+    private var allGlassTweaks: [SBTweak] {
+        SBCatalog.tweaks(in: glassGroup) + SBCatalog.tweaks(in: goldenGroup)
+    }
 
     /// Every domain touched by a tweak on this screen, so Apply covers the
     /// SwiftUI / chronod / Accessibility entries ported from GoldenNugget too.
     private var glassDomains: Set<PlistDomain> {
-        Set((SBCatalog.tweaks(in: glassGroup) + SBCatalog.tweaks(in: goldenGroup)).map(\.domain))
+        Set(allGlassTweaks.map(\.domain))
     }
 
     private var disableGlassBinding: Binding<Bool> {
@@ -37,8 +41,7 @@ struct LiquidGlassTool: View {
         List {
             previewSection
             warningSection
-            systemGlassSection
-            goldenGlassSection
+            categorizedGlassSection
             xSection
         }
         .navigationTitle(L("Liquid Glass"))
@@ -106,47 +109,97 @@ struct LiquidGlassTool: View {
         .themedCard()
     }
 
-    /// Native iOS Liquid Glass switches (moved here from System Tweaks).
+    /// One collapsible section per purpose: what turns glass off, what changes
+    /// its look, numeric tuning, widget-only keys and debug switches.
     @ViewBuilder
-    private var systemGlassSection: some View {
-        Section {
-            ForEach(SBCatalog.tweaks(in: glassGroup)) { tweak in
-                tweakRow(tweak)
+    private var categorizedGlassSection: some View {
+        ForEach(GlassCategory.allCases) { category in
+            let items = allGlassTweaks.filter { self.category(for: $0) == category }
+            if !items.isEmpty {
+                Section {
+                    DisclosureGroup(isExpanded: expandedBinding(for: category)) {
+                        ForEach(items) { tweak in
+                            tweakRow(tweak)
+                        }
+                    } label: {
+                        Label {
+                            HStack {
+                                Text(L(category.titleKey))
+                                Spacer()
+                                Text("\(items.count)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: category.icon)
+                        }
+                    }
+                } footer: {
+                    Text(L(category.footerKey)).font(.footnote)
+                }
+                .themedCard()
             }
-        } header: {
-            Label(L("System glass"), systemImage: "drop")
-        } footer: {
-            Text(L("Native iOS Liquid Glass switches. Tap Apply, then force-restart your device."))
-                .font(.footnote)
         }
-        .themedCard()
     }
 
-    /// Extra Liquid Glass preference catalog ported from GoldenNugget-mobile.
-    @ViewBuilder
-    private var goldenGlassSection: some View {
-        let tweaks = SBCatalog.tweaks(in: goldenGroup)
-        if !tweaks.isEmpty {
-            Section {
-                DisclosureGroup(isExpanded: $showGolden) {
-                    ForEach(tweaks) { tweak in
-                        tweakRow(tweak)
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("GoldenNugget glass catalog"))
-                        Text("\(tweaks.count) " + L("extra glass keys ported from GoldenNugget-mobile."))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Label(L("Advanced glass"), systemImage: "slider.horizontal.3")
-            } footer: {
-                Text(L("Ported from GoldenNugget-mobile. These keys are experimental: many only exist on iOS 27+, some are debug-only, and GoldenNugget normally writes them to Managed Preferences while Samae writes the user-domain file. Force-restart and verify each change."))
-                    .font(.footnote)
+    private enum GlassCategory: String, CaseIterable, Identifiable {
+        case disable, effects, tuning, widgets, debug
+
+        var id: String { rawValue }
+
+        var titleKey: String {
+            switch self {
+            case .disable: return "Turn Off & Fallback"
+            case .effects: return "Glass Effects"
+            case .tuning: return "Fine Tuning"
+            case .widgets: return "Widgets"
+            case .debug: return "Debug & Experimental"
             }
-            .themedCard()
         }
+
+        var footerKey: String {
+            switch self {
+            case .disable: return "Switches whose ON state removes or replaces Liquid Glass."
+            case .effects: return "Switches that enable or change extra Glass behaviour."
+            case .tuning: return "Numeric and text values; enable the row, then drag the slider."
+            case .widgets: return "Keys read by chronod for widget glass."
+            case .debug: return "Debug, test and unverified keys. Leave them off unless you are experimenting."
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .disable: return "eye.slash"
+            case .effects: return "sparkles"
+            case .tuning: return "slider.horizontal.3"
+            case .widgets: return "square.grid.2x2"
+            case .debug: return "ladybug"
+            }
+        }
+    }
+
+    private func category(for tweak: SBTweak) -> GlassCategory {
+        if tweak.domain == .chronod { return .widgets }
+        let key = tweak.key.lowercased()
+        let title = tweak.titleKey.lowercased()
+        if key.contains("debug") || key.contains("warning") || key.contains("experiment")
+            || key.contains("hysteresis") || title.contains("debug") || title.contains("test")
+            || title.contains("warning") || title.contains("threshold") || title.contains("hidden glass option") {
+            return .debug
+        }
+        if tweak.slider != nil || tweak.textField { return .tuning }
+        if key.contains("fallback") { return .disable }
+        let offMarkers = ["disable", "disallow", "remove", "exclude", "suppress",
+                          "hide", "stop", "flat", "limit"]
+        if offMarkers.contains(where: { title.contains($0) }) { return .disable }
+        return .effects
+    }
+
+    private func expandedBinding(for category: GlassCategory) -> Binding<Bool> {
+        Binding(
+            get: { expanded.contains(category) },
+            set: { if $0 { expanded.insert(category) } else { expanded.remove(category) } }
+        )
     }
 
     /// One catalog row: text field / tri-state / toggle, plus a slider for
