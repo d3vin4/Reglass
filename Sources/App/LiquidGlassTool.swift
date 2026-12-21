@@ -17,6 +17,7 @@ struct LiquidGlassTool: View {
     @State private var expanded: Set<GlassCategory> = []
     @State private var query = ""
     @State private var confirmNoGlass = false
+    @State private var previewHidden = false
 
     private var allGlassTweaks: [SBTweak] { SBCatalog.liquidGlassTweaks }
 
@@ -28,12 +29,12 @@ struct LiquidGlassTool: View {
 
     var body: some View {
         List {
-            previewSection
             warningSection
             noGlassSection
             categorizedGlassSection
             xSection
         }
+        .safeAreaInset(edge: .top, spacing: 0) { pinnedPreview }
         .navigationTitle(L("Liquid Glass"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: L("Search glass keys"))
@@ -72,25 +73,48 @@ struct LiquidGlassTool: View {
         }
     }
 
-    /// Live preview of the glass switches: banner, action buttons, floating bar.
+    /// Live preview pinned under the navigation bar while scrolling.
     @ViewBuilder
-    private var previewSection: some View {
-        Section {
-            LiquidGlassPreview(
-                disabled: sb.state["com.apple.SwiftUI.DisableSolarium"] ?? false,
-                fallbackGray: (sb.state["SolariumForceFallback"] ?? false)
-                    || (sb.state["UISolariumForceFallback"] ?? false),
-                dockGlassOff: sb.state["SBDisableGlassDock"] ?? false,
-                dockSpecularOff: (sb.state["SBDisableDockSpecular"] ?? false)
-                    || (sb.state["SBDisableSpecularEverywhere"] ?? false),
-                globalSpecularOff: sb.state["SBDisableSpecularEverywhere"] ?? false,
-                shadowsOff: sb.state["SBExcludeAllClearGlassShadows"] ?? false,
-                rimAlpha: sb.sliderValues["SolariumHighlightWhite"] ?? 0.38)
-                .listRowInsets(EdgeInsets())
-        } header: {
-            Label(L("Live Preview"), systemImage: "eye")
+    private var pinnedPreview: some View {
+        VStack(spacing: 2) {
+            if previewHidden {
+                HStack {
+                    Label(L("Live Preview"), systemImage: "eye")
+                    Spacer()
+                    Button(L("Show")) { previewHidden = false }
+                }
+                .font(.caption)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+            } else {
+                previewView(compact: true)
+                    .frame(height: 116)
+                    .clipped()
+                HStack {
+                    Label(L("Live Preview"), systemImage: "eye")
+                    Spacer()
+                    Button(L("Hide")) { previewHidden = true }
+                }
+                .font(.caption2)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 6)
+            }
         }
-        .themedCard()
+        .background(.bar)
+    }
+
+    private func previewView(compact: Bool) -> some View {
+        LiquidGlassPreview(
+            disabled: sb.state["com.apple.SwiftUI.DisableSolarium"] ?? false,
+            fallbackGray: (sb.state["SolariumForceFallback"] ?? false)
+                || (sb.state["UISolariumForceFallback"] ?? false),
+            dockGlassOff: sb.state["SBDisableGlassDock"] ?? false,
+            dockSpecularOff: (sb.state["SBDisableDockSpecular"] ?? false)
+                || (sb.state["SBDisableSpecularEverywhere"] ?? false),
+            globalSpecularOff: sb.state["SBDisableSpecularEverywhere"] ?? false,
+            shadowsOff: sb.state["SBExcludeAllClearGlassShadows"] ?? false,
+            rimAlpha: sb.sliderValues["SolariumHighlightWhite"] ?? 0.38,
+            compact: compact)
     }
 
     /// Visible compatibility note about iOS 27 behaviour.
@@ -105,7 +129,6 @@ struct LiquidGlassTool: View {
             }
             .padding(.vertical, 2)
         }
-        .themedCard()
     }
 
     /// One-tap preset that turns the whole glass stack off, including the
@@ -116,21 +139,20 @@ struct LiquidGlassTool: View {
             Button(role: .destructive) {
                 confirmNoGlass = true
             } label: {
-                Label("Tắt toàn bộ glass (preset)", systemImage: "eye.slash")
+                Label(L("Turn off all glass (preset)"), systemImage: "eye.slash")
                     .frame(maxWidth: .infinity)
                     .font(.headline)
             }
-            .confirmationDialog("Tắt toàn bộ glass?", isPresented: $confirmNoGlass,
+            .confirmationDialog(L("Turn off all glass?"), isPresented: $confirmNoGlass,
                                 titleVisibility: .visible) {
-                Button("Bật preset", role: .destructive) { applyNoGlassPreset() }
+                Button(L("Apply preset"), role: .destructive) { applyNoGlassPreset() }
             } message: {
-                Text("Bật các key tắt glass và tắt floating tab bar. Bấm Apply, rồi force-restart.")
+                Text(L("Turns the glass keys off, including the floating tab bar. Tap Apply, then force-restart."))
             }
         } footer: {
-            Text("Một chạm bật: Disable Liquid Glass, Fallback, tắt dock/clock/buttons/Lock Screen/specular/shadow và floating tab bar.")
+            Text(L("One tap turns off Disable Liquid Glass, Fallback, dock/clock/buttons/Lock Screen/specular/shadow and the floating tab bar."))
                 .font(.footnote)
         }
-        .themedCard()
     }
 
     private func applyNoGlassPreset() {
@@ -154,7 +176,7 @@ struct LiquidGlassTool: View {
     /// its look, numeric tuning, widget-only keys and debug switches.
     @ViewBuilder
     private var categorizedGlassSection: some View {
-        ForEach(GlassCategory.allCases) { category in
+        ForEach(GlassCategory.allCases.filter { $0 != .debug }) { category in
             let items = allGlassTweaks.filter { self.category(for: $0) == category && matches($0) }
             if !items.isEmpty {
                 Section {
@@ -178,7 +200,6 @@ struct LiquidGlassTool: View {
                 } footer: {
                     Text(L(category.footerKey)).font(.footnote)
                 }
-                .themedCard()
             }
         }
     }
@@ -330,7 +351,6 @@ struct LiquidGlassTool: View {
                     Text(L("Checking installed apps…")).foregroundStyle(.secondary)
                 }
             }
-            .themedCard()
         case .needsAccess:
             Section("X") {
                 Label(L("File access isn't set up yet."), systemImage: "lock.trianglebadge.exclamationmark")
@@ -338,7 +358,6 @@ struct LiquidGlassTool: View {
                 Text(L("Open Settings → Set Up Access and pick any folder under On My iPhone, or import a Sandbox Token. ReGlass tries to find one automatically first."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            .themedCard()
         case .ready:
             Section {
                 if store.available {
@@ -359,7 +378,6 @@ struct LiquidGlassTool: View {
                         .font(.footnote)
                 }
             }
-            .themedCard()
         }
     }
 

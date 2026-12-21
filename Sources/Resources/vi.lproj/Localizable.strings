@@ -343,3 +343,11 @@
 "Visual filters for pictures made from multiple layers." = "Bộ lọc hình ảnh cho ảnh ghép nhiều lớp.";
 "What each style number does is unknown." = "Chưa rõ mỗi số kiểu có tác dụng gì.";
 "Widget Fallback Appearance" = "Diện mạo widget fallback";
+"Turn off all glass (preset)" = "Tắt toàn bộ glass (preset)";
+"Turn off all glass?" = "Tắt toàn bộ glass?";
+"Apply preset" = "Bật preset";
+"Turns the glass keys off, including the floating tab bar. Tap Apply, then force-restart." = "Tắt các key glass, kể cả floating tab bar. Bấm Apply rồi force-restart.";
+"One tap turns off Disable Liquid Glass, Fallback, dock/clock/buttons/Lock Screen/specular/shadow and the floating tab bar." = "Một chạm tắt Disable Liquid Glass, Fallback, dock/clock/buttons/Lock Screen/specular/shadow và floating tab bar.";
+"Live Preview" = "Xem trước trực tiếp";
+"Hide" = "Ẩn";
+"Show" = "Hiện";

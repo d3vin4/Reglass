@@ -16,6 +16,8 @@ struct LiquidGlassPreview: View {
     var globalSpecularOff: Bool = false
     var shadowsOff: Bool = false
     var rimAlpha: Double = 0.38
+    /// Shorter variant for the pinned header: banner and tab bar only.
+    var compact: Bool = false
 
     private let tabIcons = ["house.fill", "magnifyingglass", "plus", "person.fill"]
 
@@ -29,7 +31,7 @@ struct LiquidGlassPreview: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: compact ? 10 : 16) {
             HStack(spacing: 12) {
                 Image(systemName: "wrench.and.screwdriver")
                     .font(.system(size: 17, weight: .semibold))
@@ -42,11 +44,12 @@ struct LiquidGlassPreview: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(13)
+            .padding(compact ? 9 : 13)
             .background { surfaceFill(isDock: false, cornerRadius: 22, rimOpacity: bannerRim) }
             .shadow(color: .black.opacity(shadowsOff ? 0 : 0.22), radius: 10, y: 5)
 
-            HStack {
+            if !compact {
+                HStack {
                 Image(systemName: "flashlight.off.fill")
                     .resizable().scaledToFit()
                     .frame(width: 22, height: 22).padding(10)
@@ -60,6 +63,7 @@ struct LiquidGlassPreview: View {
                     .shadow(color: .black.opacity(shadowsOff ? 0 : 0.18), radius: 6, y: 3)
             }
             .padding(.horizontal, 26)
+            }
 
             HStack(spacing: 24) {
                 ForEach(tabIcons, id: \.self) { icon in
@@ -72,10 +76,14 @@ struct LiquidGlassPreview: View {
             .background { surfaceFill(isDock: true, cornerRadius: 999, rimOpacity: dockRim) }
             .shadow(color: .black.opacity(shadowsOff ? 0 : 0.22), radius: 10, y: 5)
 
-            Capsule().frame(width: 145, height: 4)
+            if !compact {
+                Capsule().frame(width: 145, height: 4)
+            }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal).padding(.top).padding(.bottom, 10)
+        .padding(.horizontal, compact ? 12 : 16)
+        .padding(.top, compact ? 8 : 16)
+        .padding(.bottom, compact ? 8 : 10)
         .background(previewBackground)
         .animation(.easeInOut(duration: 0.2), value: disabled)
         .animation(.easeInOut(duration: 0.2), value: fallbackGray)
