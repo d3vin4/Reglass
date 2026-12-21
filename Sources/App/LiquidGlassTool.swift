@@ -16,6 +16,7 @@ struct LiquidGlassTool: View {
 
     @State private var expanded: Set<GlassCategory> = []
     @State private var query = ""
+    @State private var confirmNoGlass = false
 
     private var allGlassTweaks: [SBTweak] { SBCatalog.liquidGlassTweaks }
 
@@ -29,6 +30,7 @@ struct LiquidGlassTool: View {
         List {
             previewSection
             warningSection
+            noGlassSection
             categorizedGlassSection
             xSection
         }
@@ -104,6 +106,48 @@ struct LiquidGlassTool: View {
             .padding(.vertical, 2)
         }
         .themedCard()
+    }
+
+    /// One-tap preset that turns the whole glass stack off, including the
+    /// floating tab bar.
+    @ViewBuilder
+    private var noGlassSection: some View {
+        Section {
+            Button(role: .destructive) {
+                confirmNoGlass = true
+            } label: {
+                Label("Tắt toàn bộ glass (preset)", systemImage: "eye.slash")
+                    .frame(maxWidth: .infinity)
+                    .font(.headline)
+            }
+            .confirmationDialog("Tắt toàn bộ glass?", isPresented: $confirmNoGlass,
+                                titleVisibility: .visible) {
+                Button("Bật preset", role: .destructive) { applyNoGlassPreset() }
+            } message: {
+                Text("Bật các key tắt glass và tắt floating tab bar. Bấm Apply, rồi force-restart.")
+            }
+        } footer: {
+            Text("Một chạm bật: Disable Liquid Glass, Fallback, tắt dock/clock/buttons/Lock Screen/specular/shadow và floating tab bar.")
+                .font(.footnote)
+        }
+        .themedCard()
+    }
+
+    private func applyNoGlassPreset() {
+        let keys = [
+            "com.apple.SwiftUI.DisableSolarium", "SolariumForceFallback",
+            "SBDisableGlassDock", "SBDisallowGlassTime", "SBDisallowGlassButtons",
+            "SBDisallowGlassLockScreen", "SBDisableSpecularEverywhereUsingLSSAssertion",
+            "SBDisableSpecularEverywhere", "SBDisableWidgetSpecular",
+            "SBDisableDockSpecular", "SBDisableFolderSpecular",
+            "SBExcludeAllClearGlassShadows", "SBExcludeDockShadow", "SBExcludeSearchShadow",
+        ]
+        let available = Set(SBCatalog.liquidGlassTweaks.map(\.key))
+        for key in keys where available.contains(key) { sb.state[key] = true }
+        if available.contains("UseFloatingTabBar") {
+            sb.explicitState["UseFloatingTabBar"] = "false"
+        }
+        sb.alertMessage = "Preset đã bật trong bộ nhớ. Bấm Apply rồi force-restart thiết bị."
     }
 
     /// One collapsible section per purpose: what turns glass off, what changes

@@ -175,11 +175,6 @@ struct SettingsView: View {
                 } label: {
                     Label(L("Licenses & Credits"), systemImage: "text.book.closed")
                 }
-                NavigationLink {
-                    FeatureFlagsTool()
-                } label: {
-                    Label("FeatureFlags (SpringBoard)", systemImage: "switch.2")
-                }
             }
             .themedCard()
 
