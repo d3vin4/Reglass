@@ -37,6 +37,7 @@ targets:
       - Sources/App/NeoSpringView.swift
       - Sources/App/TemporaryExport.swift
       - Sources/App/AboutView.swift
+      - Sources/App/FeatureFlagsTool.swift
       # Core
       - Sources/Core/AccessBridge.swift
       - Sources/Core/ContainerLookup.swift
