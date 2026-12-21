@@ -25,15 +25,6 @@ struct LiquidGlassTool: View {
         Set(allGlassTweaks.map(\.domain))
     }
 
-    private var disableGlassBinding: Binding<Bool> {
-        Binding(get: { sb.state["com.apple.SwiftUI.DisableSolarium"] ?? false },
-                set: { sb.state["com.apple.SwiftUI.DisableSolarium"] = $0 })
-    }
-    private var fallbackBinding: Binding<Bool> {
-        Binding(get: { sb.state["SolariumForceFallback"] ?? false },
-                set: { sb.state["SolariumForceFallback"] = $0 })
-    }
-
     var body: some View {
         List {
             previewSection
@@ -79,15 +70,23 @@ struct LiquidGlassTool: View {
         }
     }
 
-    /// Live preview of what Disable / Fallback do to a notification and two
-    /// action buttons on a sample wallpaper.
+    /// Live preview of the glass switches: banner, action buttons, floating bar.
     @ViewBuilder
     private var previewSection: some View {
         Section {
-            LiquidGlassPreview(lgDisabled: disableGlassBinding, lgFallback: fallbackBinding)
+            LiquidGlassPreview(
+                disabled: sb.state["com.apple.SwiftUI.DisableSolarium"] ?? false,
+                fallbackGray: (sb.state["SolariumForceFallback"] ?? false)
+                    || (sb.state["UISolariumForceFallback"] ?? false),
+                dockGlassOff: sb.state["SBDisableGlassDock"] ?? false,
+                dockSpecularOff: (sb.state["SBDisableDockSpecular"] ?? false)
+                    || (sb.state["SBDisableSpecularEverywhere"] ?? false),
+                globalSpecularOff: sb.state["SBDisableSpecularEverywhere"] ?? false,
+                shadowsOff: sb.state["SBExcludeAllClearGlassShadows"] ?? false,
+                rimAlpha: sb.sliderValues["SolariumHighlightWhite"] ?? 0.38)
                 .listRowInsets(EdgeInsets())
         } header: {
-            Label(L("Preview"), systemImage: "eye")
+            Label(L("Live Preview"), systemImage: "eye")
         }
         .themedCard()
     }
